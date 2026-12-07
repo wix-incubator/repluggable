@@ -34,7 +34,7 @@ import {
     UnsubscribeFromDeclarationsChanged
 } from './API'
 import { AppHostAPI, AppHostServicesProvider, createAppHostServicesEntryPoint } from './appHostServices'
-import { declaredAPIs, dependentAPIs } from './appHostUtils'
+import { declaredAPIs, dependentAPIs, isEveryDependency, nextUnReadyEntryPoints, partitionEntryPoints } from './appHostUtils'
 import { AnyExtensionSlot, createCustomExtensionSlot, createExtensionSlot } from './extensionSlot'
 import { InstalledShellsActions, InstalledShellsSelectors, ShellToggleSet } from './installedShellsState'
 import { IterableWeakMap } from './IterableWeakMap'
@@ -428,9 +428,9 @@ miss: ${memoizedWithMissHit.miss}
     }
 
     function executeInstallShell(entryPoints: EntryPoint[]): void {
-        const [readyEntryPoints, currentUnReadyEntryPoints] = _.partition(entryPoints, entryPoint => {
+        const [readyEntryPoints, currentUnReadyEntryPoints] = partitionEntryPoints(entryPoints, entryPoint => {
             const dependencies = entryPoint.getDependencyAPIs && entryPoint.getDependencyAPIs()
-            return _.every(
+            return isEveryDependency(
                 dependencies,
                 k =>
                     readyAPIs.has(getOwnSlotKey(k)) ||
@@ -438,7 +438,7 @@ miss: ${memoizedWithMissHit.miss}
             )
         })
 
-        unReadyEntryPointsStore.set(_.union(_.difference(unReadyEntryPointsStore.get(), readyEntryPoints), currentUnReadyEntryPoints))
+        unReadyEntryPointsStore.set(nextUnReadyEntryPoints(unReadyEntryPointsStore.get(), readyEntryPoints, currentUnReadyEntryPoints))
         if (store && _.isEmpty(readyEntryPoints)) {
             onInstallShellsEnd()
             return
